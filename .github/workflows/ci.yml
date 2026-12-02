@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: 排盘口径 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: 安装依赖
+        run: npm ci
+      - name: 排盘口径回归（README 示例数字）
+        run: node scripts/smoke.js
+
+  install:
+    name: 安装脚本 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            cmd: bash scripts/verify-install.sh
+            shell: bash
+          - os: macos-latest
+            cmd: bash scripts/verify-install.sh
+            shell: bash
+          - os: windows-latest
+            cmd: pwsh -NoProfile -File scripts/verify-install.ps1
+            shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # 故意不跑 npm ci：要让 install.sh / install.ps1 自己装依赖，这条路径才是用户实际路径
+      - name: 安装脚本自检（全新安装 / 原地重跑 / 备份回填）
+        shell: ${{ matrix.shell }}
+        run: ${{ matrix.cmd }}
