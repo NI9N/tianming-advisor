@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: 排盘口径 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: 安装依赖
+        run: npm ci
+      - name: 排盘口径回归（README 示例数字）
+        run: node scripts/smoke.js
+
+  install-linux:
+    name: 安装脚本 / ubuntu-latest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # 故意不跑 npm ci：要让 install.sh 自己装依赖，这条路径才是用户实际路径
+      - name: 安装脚本自检（全新安装 / 原地重跑 / 备份回填 / 缺 node）
+        shell: bash
+        run: bash scripts/verify-install.sh
+
+  install-macos:
+    name: 安装脚本 / macos-latest
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 安装脚本自检（全新安装 / 原地重跑 / 备份回填 / 缺 node）
+        shell: bash
+        run: bash scripts/verify-install.sh
+
+  install-windows:
+    name: 安装脚本 / windows-latest
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 安装脚本自检（全新安装 / 原地重跑 / 备份回填）
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/verify-install.ps1
