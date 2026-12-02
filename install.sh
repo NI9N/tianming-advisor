@@ -3,13 +3,9 @@
 # 用法：bash install.sh [目标 ...]
 #   目标：agents | claude | codex | cursor | gemini | all
 #   不带参数默认装 agents + claude：
-#     agents → ~/.agents/skills/（公共目录，Codex / Cursor / Copilot 等都读）
+#     agents → ~/.agents/skills/（公共目录，Codex / Copilot 读）
 #     claude → ~/.claude/skills/（Claude Code 只读自己的目录）
 set -euo pipefail
-
-# 先确认 node / npm 在：缺了就明确报错退出，不要装到一半或假报成功
-command -v node >/dev/null 2>&1 || { echo "未找到 node，请先安装 Node.js 18+" >&2; exit 1; }
-command -v npm  >/dev/null 2>&1 || { echo "未找到 npm" >&2; exit 1; }
 
 # 取物理路径（-P）：通过软链接进入本包时，也能和 dst 正确比对
 src="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"   # 就是 tianming-advisor/ 目录本身
@@ -26,22 +22,46 @@ dir_for() {
   esac
 }
 
-# 解析目标（未知目标直接报错，不装一半）
-targets=()
+# 解析目标：未知目标先报错（不依赖 node，装错名字不该先报缺 node）；
+# all 与其他参数一起给时取并集，不会像以前那样互相覆盖
+raw=()
+raw_count=0
 if (( $# == 0 )); then
-  targets=(agents claude)
+  raw=(agents claude)
+  raw_count=2
 else
   for a in "$@"; do
-    if [[ "$a" == "all" ]]; then
-      targets=(agents claude codex cursor gemini)
-    elif dir_for "$a" >/dev/null; then
-      targets+=("$a")
-    else
-      echo "未知目标：$a（可用：agents claude codex cursor gemini all）" >&2
-      exit 1
-    fi
+    case "$a" in
+      all)
+        for x in agents claude codex cursor gemini; do raw[$raw_count]="$x"; raw_count=$((raw_count + 1)); done
+        ;;
+      agents|claude|codex|cursor|gemini)
+        raw[$raw_count]="$a"; raw_count=$((raw_count + 1))
+        ;;
+      *)
+        echo "未知目标：$a（可用：agents claude codex cursor gemini all）" >&2
+        exit 1
+        ;;
+    esac
   done
 fi
+
+# 去重：bash 3.2 没有关联数组，用手写下标循环（也不依赖 ${#arr[@]} 的 set -u 行为）
+targets=()
+target_count=0
+for a in "${raw[@]}"; do
+  seen=0
+  i=0
+  while (( i < target_count )); do
+    if [[ "${targets[$i]}" == "$a" ]]; then seen=1; break; fi
+    i=$((i + 1))
+  done
+  if (( seen == 0 )); then targets[$target_count]="$a"; target_count=$((target_count + 1)); fi
+done
+
+# 确认 node / npm 在：缺了就明确报错退出，不要装到一半或假报成功
+command -v node >/dev/null 2>&1 || { echo "未找到 node，请先安装 Node.js 18+" >&2; exit 1; }
+command -v npm  >/dev/null 2>&1 || { echo "未找到 npm" >&2; exit 1; }
 
 # 装依赖（失败即退出，避免假成功）
 npm_install() {
@@ -60,7 +80,9 @@ fi
 
 # 第一遍先对全部目标做守卫检查：在已安装目录里重跑会先删掉自己，
 # 任何一个目标命中就整体退出，不装一半。两边都解析成物理路径再比，软链接绕过也拦得住
-for t in "${targets[@]}"; do
+i=0
+while (( i < target_count )); do
+  t="${targets[$i]}"
   d="$(dir_for "$t")/tianming-advisor"
   if [[ -d "$d" ]]; then
     d_real="$(cd -P "$d" 2>/dev/null && pwd -P || true)"
@@ -69,6 +91,7 @@ for t in "${targets[@]}"; do
       exit 1
     fi
   fi
+  i=$((i + 1))
 done
 
 install_one() {
@@ -119,6 +142,30 @@ install_one() {
   echo "[$t] 已安装到 $dst"
 }
 
-for t in "${targets[@]}"; do
-  install_one "$t"
+i=0
+while (( i < target_count )); do
+  install_one "${targets[$i]}"
+  i=$((i + 1))
 done
+
+# 多目标共用一份 config：任一目标里有 config.yaml 就补给缺的那些。
+# 否则默认装 agents + claude 时只有原来那份被回填，换到另一个宿主跑排盘会直接报出生信息缺失。
+config_src=""
+i=0
+while (( i < target_count )); do
+  c="$(dir_for "${targets[$i]}")/tianming-advisor/config.yaml"
+  if [[ -f "$c" ]]; then config_src="$c"; break; fi
+  i=$((i + 1))
+done
+if [[ -n "$config_src" ]]; then
+  i=0
+  while (( i < target_count )); do
+    t="${targets[$i]}"
+    d="$(dir_for "$t")/tianming-advisor"
+    if [[ -d "$d" && ! -f "$d/config.yaml" ]]; then
+      cp "$config_src" "$d/config.yaml"
+      echo "[$t] 已同步 config.yaml：$d/config.yaml"
+    fi
+    i=$((i + 1))
+  done
+fi
