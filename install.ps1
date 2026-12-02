@@ -30,8 +30,10 @@ if ((-not (Test-Path $chainEntry)) -or (-not (Test-Path $baziCore))) {
 }
 
 # 在已安装目录里重跑会先删掉自己：两边都解析成绝对路径再比（不分大小写）
+# 用 Get-Item 的 FullName 而不是 Resolve-Path：后者会保留 8.3 短名（如 ADMINI~1），
+# 而 $src 是长名，两者字串不等，守卫会被绕过
 if (Test-Path $dst) {
-  $dstReal = (Resolve-Path $dst).Path.TrimEnd('\', '/')
+  $dstReal = (Get-Item -LiteralPath $dst).FullName.TrimEnd('\', '/')
   $srcReal = [System.IO.Path]::GetFullPath($src).TrimEnd('\', '/')
   if ($srcReal -ieq $dstReal) {
     Write-Error "请在本包解压目录内执行安装，不要在已安装目录里重跑"
