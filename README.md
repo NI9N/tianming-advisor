@@ -85,18 +85,16 @@ tianming-advisor/
 3. 运行安装脚本（Windows 用 `.\install.ps1`，macOS / Linux 用 `bash install.sh`，两者行为一致）：
    - 先校验 Node 环境：node / npm 不在时**直接报错退出**，不会装到一半或假报成功
    - `npm install`（依赖见上方「依赖」清单）
-   - 部署目标：默认装两处——`~/.agents/skills/`（公共目录，Codex / Cursor / Copilot 等都读）与 `~/.claude/skills/`（Claude Code 专用目录）；也可指定目标，如 `bash install.sh cursor`、`.\install.ps1 -Target gemini`，可选 agents / claude / codex / cursor / gemini / all
+   - 部署目标：默认装两处——`~/.agents/skills/`（公共目录，Codex / GitHub Copilot 读）与 `~/.claude/skills/`（Claude Code / Cursor 兼容目录）；Cursor 自己的目录是 `~/.cursor/skills/`。也可指定目标，如 `bash install.sh cursor`、`.\install.ps1 -Target gemini`，可选 agents / claude / codex / cursor / gemini / all（`all` 可与其他目标同给，取并集）
    - 校验包完整性：`run-chart.js` + `lib/bazi/index.js` 缺失时**直接报错退出**，不继续安装
    - 拒绝在已安装目录内重跑（否则会先删掉自己）
-   - 重装前备份 `config.yaml`，装完自动回填
-
-也可以用跨 agent 的通用安装器：`npx skills add NI9N/tianming-advisor`。
+   - 重装前备份 `config.yaml`，装完自动回填；同批装了多个目标时，`config.yaml` 会同步到每个目标，不用逐目录补
 
 安装后，在新会话里说「用天命顾问看看该不该…」即可触发。
 
 ## 隐私
 
-`config.yaml` 包含个人出生信息（日期/时辰/地点）和人格档案，已被 `.gitignore` 排除，**不进任何 git 仓库**，仅本地保留供 skill 运行。重装无需手动补：安装脚本会先把它备份到所装的每个 skills 目录旁（`tianming-advisor.config.yaml.bak`），装完自动回填；备份文件可自行删除。跨机器迁移仍要自己拷这份文件。
+`config.yaml` 包含个人出生信息（日期/时辰/地点）和人格档案，已被 `.gitignore` 排除，**不进任何 git 仓库**，仅本地保留供 skill 运行。重装无需手动补：安装脚本会先把它备份到所装的每个 skills 目录旁（`tianming-advisor.config.yaml.bak`），装完自动回填，同批的多个目标之间也会互相补齐；备份文件可自行删除。跨机器迁移仍要自己拷这份文件。
 
 ## 依赖
 
