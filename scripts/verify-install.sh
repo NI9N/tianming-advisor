@@ -8,14 +8,17 @@ tmp_home="$(mktemp -d)"
 trap 'rm -rf "$tmp_home"' EXIT
 export HOME="$tmp_home"
 dst="$HOME/.claude/skills/tianming-advisor"
+dst_agents="$HOME/.agents/skills/tianming-advisor"
 
-echo "[1/4] 全新安装"
+echo "[1/5] 全新安装（默认目标 agents + claude 两处都要部署）"
 bash "$root/install.sh"
 [ -f "$dst/README.md" ] || { echo "FAIL：没有部署到 $dst"; exit 1; }
 [ -d "$dst/node_modules/astronomia" ] || { echo "FAIL：依赖没装上"; exit 1; }
-echo "   OK：已部署且依赖齐全"
+[ -f "$dst_agents/README.md" ] || { echo "FAIL：默认目标 agents 没有部署到 $dst_agents"; exit 1; }
+[ -d "$dst_agents/node_modules/astronomia" ] || { echo "FAIL：agents 目标依赖没装上"; exit 1; }
+echo "   OK：两处均已部署且依赖齐全"
 
-echo "[2/4] 在已安装目录内重跑必须被拦住"
+echo "[2/5] 在已安装目录内重跑必须被拦住"
 set +e
 # 注意：要跑「已安装的那份」install.sh，而不是仓库里的原件
 (cd "$dst" && bash ./install.sh) >/dev/null 2>&1
@@ -28,14 +31,24 @@ else
 fi
 [ -f "$dst/README.md" ] || { echo "FAIL：守卫失败，安装目录已被删"; exit 1; }
 
-echo "[3/4] 重装要备份并回填 config.yaml"
+echo "[3/5] 重装要备份并回填 config.yaml"
 printf 'birth:\n  year: 1990\n  hour: 9\n' > "$dst/config.yaml"
 bash "$root/install.sh" >/dev/null
 [ -f "$HOME/.claude/skills/tianming-advisor.config.yaml.bak" ] || { echo "FAIL：没有备份"; exit 1; }
 grep -q 'year: 1990' "$dst/config.yaml" || { echo "FAIL：config.yaml 没有回填"; exit 1; }
 echo "   OK：备份已生成且已回填"
 
-echo "[4/4] 缺 node 时必须报错退出，不能假报成功"
+echo "[4/5] 指定单个目标只装该目标；未知目标必须报错"
+bash "$root/install.sh" cursor >/dev/null
+[ -f "$HOME/.cursor/skills/tianming-advisor/README.md" ] || { echo "FAIL：指定 cursor 没有部署"; exit 1; }
+set +e
+bash "$root/install.sh" nope >/dev/null 2>&1
+bad_code=$?
+set -e
+[ "$bad_code" -ne 0 ] || { echo "FAIL：未知目标没有报错退出"; exit 1; }
+echo "   OK：单目标部署成功，未知目标退出码 $bad_code"
+
+echo "[5/5] 缺 node 时必须报错退出，不能假报成功"
 tmp_bin="$tmp_home/bin"
 mkdir -p "$tmp_bin"
 for b in bash dirname pwd rm cp mkdir date; do

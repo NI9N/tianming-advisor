@@ -4,9 +4,11 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dst = Join-Path "$HOME\.claude\skills" "tianming-advisor"
 $bak = Join-Path "$HOME\.claude\skills" "tianming-advisor.config.yaml.bak"
+$dstAgents = Join-Path "$HOME\.agents\skills" "tianming-advisor"
 
 # 从干净状态开始
 Remove-Item -Recurse -Force $dst -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force $dstAgents -ErrorAction SilentlyContinue
 Remove-Item -Force "$bak*" -ErrorAction SilentlyContinue
 
 function Invoke-Install([string]$dir) {
@@ -19,7 +21,8 @@ $r = Invoke-Install $root
 if ($r.code -ne 0) { Write-Host $r.output; throw 'FAIL：全新安装返回非 0' }
 if (-not (Test-Path (Join-Path $dst 'README.md'))) { throw 'FAIL：没有部署到目标目录' }
 if (-not (Test-Path (Join-Path $dst 'node_modules\astronomia') -PathType Container)) { throw 'FAIL：依赖没装上' }
-Write-Host '   OK：已部署且依赖齐全'
+if (-not (Test-Path (Join-Path $dstAgents 'README.md'))) { throw 'FAIL：默认目标 agents 没有部署' }
+Write-Host '   OK：已部署且依赖齐全（默认目标 agents + claude 两处）'
 
 Write-Host '[2/3] 在已安装目录内重跑必须被拦住'
 $r2 = Invoke-Install $dst

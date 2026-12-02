@@ -1,10 +1,12 @@
 # 天命顾问（tianming-advisor）
 
-> 个人决策咨询 Claude Code Skill — 八字十神 + 大运流年 + 西洋星盘 + 健壮性认知系统 + 国学框架
+> 个人决策咨询 Agent Skill（开放标准）— 八字十神 + 大运流年 + 西洋星盘 + 健壮性认知系统 + 国学框架
 
 当你想评估一个决定（该不该做 X / 现在适不适合 / 这个方向对不对 / 时机判断）时，skill 综合命理时机、个人方法论、人格档案三条线，输出结构化参考建议。
 
 **注意：非娱乐算命。** 定位是「命理时机 + 方法论 + 人格」的决策参考工具，不替代医疗、法律等专业意见（输出自带免责声明）。
+
+SKILL.md 采用 Agent Skills 开放标准，不绑定单一宿主：Claude Code、Codex、Cursor、GitHub Copilot、Gemini CLI 等 agent 工具均可加载；排盘引擎是普通 Node 脚本，与宿主无关。
 
 ## 触发与不触发
 
@@ -50,7 +52,7 @@ SKILL.md 编排五段式输出（①时机 ②自身匹配 ③风险 ④建议+�
 ```
 tianming-advisor/
 ├── SKILL.md           Skill 定义：触发条件、执行流程、输出模板
-├── install.ps1        安装脚本（装依赖 + 部署到 ~/.claude/skills/，并校验排盘链完整性）
+├── install.ps1        安装脚本（装依赖 + 部署到所选 agent 的 skills 目录，并校验排盘链完整性）
 ├── install.sh         安装脚本（macOS / Linux 版，行为与 install.ps1 一致）
 ├── package.json       依赖：astronomia（星盘）+ js-yaml + iztro（紫微）+ lunar-javascript（历法）
 ├── run-chart.js       排盘链入口（八字 + 紫微 + 解读层编排）
@@ -83,16 +85,18 @@ tianming-advisor/
 3. 运行安装脚本（Windows 用 `.\install.ps1`，macOS / Linux 用 `bash install.sh`，两者行为一致）：
    - 先校验 Node 环境：node / npm 不在时**直接报错退出**，不会装到一半或假报成功
    - `npm install`（依赖见上方「依赖」清单）
-   - 部署到 `~/.claude/skills/tianming-advisor/`
+   - 部署目标：默认装两处——`~/.agents/skills/`（公共目录，Codex / Cursor / Copilot 等都读）与 `~/.claude/skills/`（Claude Code 专用目录）；也可指定目标，如 `bash install.sh cursor`、`.\install.ps1 -Target gemini`，可选 agents / claude / codex / cursor / gemini / all
    - 校验包完整性：`run-chart.js` + `lib/bazi/index.js` 缺失时**直接报错退出**，不继续安装
    - 拒绝在已安装目录内重跑（否则会先删掉自己）
    - 重装前备份 `config.yaml`，装完自动回填
+
+也可以用跨 agent 的通用安装器：`npx skills add NI9N/tianming-advisor`。
 
 安装后，在新会话里说「用天命顾问看看该不该…」即可触发。
 
 ## 隐私
 
-`config.yaml` 包含个人出生信息（日期/时辰/地点）和人格档案，已被 `.gitignore` 排除，**不进任何 git 仓库**，仅本地保留供 skill 运行。重装无需手动补：安装脚本会先把它备份到 `~/.claude/skills/tianming-advisor.config.yaml.bak`，装完自动回填；备份文件可自行删除。跨机器迁移仍要自己拷这份文件。
+`config.yaml` 包含个人出生信息（日期/时辰/地点）和人格档案，已被 `.gitignore` 排除，**不进任何 git 仓库**，仅本地保留供 skill 运行。重装无需手动补：安装脚本会先把它备份到所装的每个 skills 目录旁（`tianming-advisor.config.yaml.bak`），装完自动回填；备份文件可自行删除。跨机器迁移仍要自己拷这份文件。
 
 ## 依赖
 
