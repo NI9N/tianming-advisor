@@ -51,7 +51,7 @@ SKILL.md 编排五段式输出（①时机 ②自身匹配 ③风险 ④建议+�
 tianming-advisor/
 ├── SKILL.md           Skill 定义：触发条件、执行流程、输出模板
 ├── install.ps1        安装脚本（装依赖 + 部署到 ~/.claude/skills/，并校验排盘链完整性）
-├── install.sh         安装脚本（macOS / Linux 版，与 install.ps1 逻辑一致）
+├── install.sh         安装脚本（macOS / Linux 版，行为与 install.ps1 一致）
 ├── package.json       依赖：astronomia（星盘）+ js-yaml + iztro（紫微）+ lunar-javascript（历法）
 ├── run-chart.js       排盘链入口（八字 + 紫微 + 解读层编排）
 ├── anchor-resolver.js 解读层锚点 resolver（增强层，当前渲染路径未接线）
@@ -80,16 +80,19 @@ tianming-advisor/
 
 1. 把本包解压到任意目录（源码齐全，不需要再下载）。
 2. 补一份 `config.yaml`（出生日期/时辰/地点/人格基线，见下方「隐私」说明）。**不知道出生时辰就把 `birth.hour` / `birth.minute` 留空**（写成 `hour:` 后面什么都不填即可）—— 别填 0，填 0 会被当成真的子时。
-3. 运行安装脚本（Windows 用 `.\install.ps1`，macOS / Linux 用 `bash install.sh`，两者逻辑一致）：
+3. 运行安装脚本（Windows 用 `.\install.ps1`，macOS / Linux 用 `bash install.sh`，两者行为一致）：
+   - 先校验 Node 环境：node / npm 不在时**直接报错退出**，不会装到一半或假报成功
    - `npm install`（依赖见上方「依赖」清单）
    - 部署到 `~/.claude/skills/tianming-advisor/`
    - 校验包完整性：`run-chart.js` + `lib/bazi/index.js` 缺失时**直接报错退出**，不继续安装
+   - 拒绝在已安装目录内重跑（否则会先删掉自己）
+   - 重装前备份 `config.yaml`，装完自动回填
 
 安装后，在新会话里说「用天命顾问看看该不该…」即可触发。
 
 ## 隐私
 
-`config.yaml` 包含个人出生信息（日期/时辰/地点）和人格档案，已被 `.gitignore` 排除，**不进任何 git 仓库**，仅本地保留供 skill 运行。重装/迁移需手动补这份文件。
+`config.yaml` 包含个人出生信息（日期/时辰/地点）和人格档案，已被 `.gitignore` 排除，**不进任何 git 仓库**，仅本地保留供 skill 运行。重装无需手动补：安装脚本会先把它备份到 `~/.claude/skills/tianming-advisor.config.yaml.bak`，装完自动回填；备份文件可自行删除。跨机器迁移仍要自己拷这份文件。
 
 ## 依赖
 
