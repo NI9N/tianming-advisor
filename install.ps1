@@ -2,21 +2,11 @@
 # 用法：.\install.ps1 [-Target agents,claude,...]
 #   目标：agents | claude | codex | cursor | gemini | all
 #   不带参数默认装 agents + claude：
-#     agents → ~/.agents/skills/（公共目录，Codex / Cursor / Copilot 等都读）
+#     agents → ~/.agents/skills/（公共目录，Codex / Copilot 读）
 #     claude → ~/.claude/skills/（Claude Code 只读自己的目录）
 param([string[]]$Target = @('agents', 'claude'))
 
 $src = $PSScriptRoot          # 就是 tianming-advisor/ 目录本身
-
-# 先确认 node / npm 在：缺了就明确报错退出，不要装到一半或假报成功
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-  Write-Error "未找到 node，请先安装 Node.js 18+（装完请重开终端）"
-  exit 1
-}
-if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
-  Write-Error "未找到 npm，请先安装 Node.js 18+（装完请重开终端）"
-  exit 1
-}
 
 # 目标名 → skills 父目录
 $dirMap = @{
@@ -26,12 +16,26 @@ $dirMap = @{
   cursor = "$HOME\.cursor\skills"
   gemini = "$HOME\.gemini\skills"
 }
-if ($Target -contains 'all') { $Target = @('agents', 'claude', 'codex', 'cursor', 'gemini') }
+# 先展开 all 再去重：all 和其他目标一起给时取并集，不再互相覆盖
+$expanded = @()
 foreach ($t in $Target) {
-  if (-not $dirMap.ContainsKey($t)) {
+  if ($t -eq 'all') { $expanded += @('agents', 'claude', 'codex', 'cursor', 'gemini') }
+  elseif ($dirMap.ContainsKey($t)) { $expanded += $t }
+  else {
     Write-Error "未知目标：$t（可用：agents claude codex cursor gemini all）"
     exit 1
   }
+}
+$Target = @($expanded | Select-Object -Unique)
+
+# 确认 node / npm 在：缺了就明确报错退出，不要装到一半或假报成功
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+  Write-Error "未找到 node，请先安装 Node.js 18+（装完请重开终端）"
+  exit 1
+}
+if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+  Write-Error "未找到 npm，请先安装 Node.js 18+（装完请重开终端）"
+  exit 1
 }
 
 # 装依赖（失败即退出，避免假成功）
@@ -118,4 +122,22 @@ function Install-One([string]$name, [string]$base) {
 
 foreach ($t in $Target) {
   Install-One $t $dirMap[$t]
+}
+
+# 多目标共用一份 config：任一目标里有 config.yaml 就补给缺的那些。
+# 否则默认装 agents + claude 时只有原来那份被回填，换到另一个宿主跑排盘会直接报出生信息缺失。
+$configSrc = $null
+foreach ($t in $Target) {
+  $p = Join-Path (Join-Path $dirMap[$t] "tianming-advisor") "config.yaml"
+  if (Test-Path $p) { $configSrc = $p; break }
+}
+if ($configSrc) {
+  foreach ($t in $Target) {
+    $d = Join-Path $dirMap[$t] "tianming-advisor"
+    $p = Join-Path $d "config.yaml"
+    if ((Test-Path $d) -and (-not (Test-Path $p))) {
+      Copy-Item $configSrc $p -Force
+      Write-Host "[$t] 已同步 config.yaml：$p"
+    }
+  }
 }
